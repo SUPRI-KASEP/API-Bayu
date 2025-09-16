@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
 
 class UserController extends Controller
 {
@@ -27,6 +28,27 @@ class UserController extends Controller
     public function store(Request $request)
     {
         //
+        $validator = Validator::make($request->all(), [
+
+            'name'  => 'required|string|max:50',
+            'email' => 'required|string|email|max:50|unique:users',
+            'password' => 'required|string|min:8',
+        ]);
+
+        if ($validator->fails()){
+            return response()->json($validator->errors(),422);
+        }
+
+        $user = User::create([
+            'name' => $request->name,
+            'email'=> $request->email,
+            'password' => bcrypt($request->password),
+        ]);
+
+        return response()->json([
+            'message' => 'User created succesfully',
+            'data' => $user
+        ], 201);
     }
 
     /**
@@ -49,6 +71,31 @@ class UserController extends Controller
     public function update(Request $request, string $id)
     {
         //
+        $validator = Validator::make($request->all(), [
+            'name'  => 'sometimes|required|string|max:50',
+            'email' => 'sometimes|required|string|email|max:50|unique:users,email,' . $id,
+            'password' => 'sometimes|required|string|min:8',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json($validator->errors(), 422);
+        }
+
+        $user = User::find($id);
+        if ($user) {
+            $user->update([
+                'name' => $request->name ?? $user->name,
+                'email' => $request->email ?? $user->email,
+                'password' => $request->password ? bcrypt($request->password) : $user->password,
+            ]);
+
+            return response()->json([
+                'message' => 'User updated successfully',
+                'data' => $user
+            ], 200);
+        } else {
+            return response()->json(['message' => 'User not found'], 404);
+        }
     }
 
     /**
@@ -57,5 +104,12 @@ class UserController extends Controller
     public function destroy(string $id)
     {
         //
+        $user = User::find($id);
+        if ($user) {
+            $user->delete();
+            return response()->json(['message' => 'User deleted successfully'], 200);
+        } else {
+            return response()->json(['message' => 'User not found'], 404);
+        }
     }
 }
